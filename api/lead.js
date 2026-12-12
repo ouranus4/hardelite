@@ -1,16 +1,38 @@
 /* =========================================================
    HARDELITE — приймання заявок у Telegram
 
-   Токен бота НЕ зберігається в коді. Він живе у Vercel:
-   Settings → Environment Variables
+   Змінні у Vercel → Settings → Environment Variables:
      TELEGRAM_BOT_TOKEN — токен від @BotFather
-     TELEGRAM_CHAT_ID   — куди надсилати заявки.
-                          Можна кілька чатів через кому, наприклад:
-                          6835234366,-1001234567890
+     TELEGRAM_CHAT_ID   — куди слати, кілька через кому
+     BLOCK_COUNTRIES    — коди країн через кому, типово RU.
+                          Порожнє значення вимикає фільтр.
+     ALLOWED_ORIGINS    — додаткові дозволені домени через кому
+
+   Рубежі проти спаму, по порядку:
+     1. Origin або Referer зі свого домену
+     2. підписаний талон, вік 2 с – 3 год
+     3. пастка company
+     4. не більше 5 заявок з IP за годину
+     5. формат полів: нік, телефон, заборона посилань
+     6. фільтр країни за номером
    ========================================================= */
+
+const crypto = require('crypto');
 
 const MAX = 300;
 const NL = String.fromCharCode(10);
+const TICKET_MIN_MS = 2000;
+const TICKET_MAX_MS = 3 * 60 * 60 * 1000;
+const RATE_LIMIT = 5;
+const RATE_WINDOW_MS = 60 * 60 * 1000;
+
+const HOSTS = [
+  'hard-elite.com',
+  'www.hard-elite.com',
+  'hardelite-bmie.vercel.app',
+  'hardelite.vercel.app',
+  'localhost'
+];
 
 const clean = v => String(v == null ? '' : v)
   .replace(/[\u0000-\u001F\u007F]/g, ' ')
@@ -19,6 +41,119 @@ const clean = v => String(v == null ? '' : v)
 
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/* ---------- рубіж 1: звідки прийшов запит ---------- */
+
+const allowedHosts = () => HOSTS.concat(
+  String(process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map(v => v.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, ''))
+    .filter(Boolean)
+);
+
+function originOk(req) {
+  const raw = req.headers.origin || req.headers.referer || '';
+  if (!raw) return false;                 // curl без заголовків — одразу повз
+  let host;
+  try { host = new URL(raw).hostname; } catch (_) { return false; }
+  return allowedHosts().some(h => host === h || host.endsWith('.' + h));
+}
+
+/* ---------- рубіж 2: підписаний талон ---------- */
+
+const secret = () => crypto
+  .createHash('sha256')
+  .update(String(process.env.TELEGRAM_BOT_TOKEN || '') + '|hardelite-lead-ticket')
+  .digest();
+
+const sign = ts => crypto
+  .createHmac('sha256', secret())
+  .update(String(ts))
+  .digest('hex')
+  .slice(0, 32);
+
+function issueTicket() {
+  const ts = Date.now();
+  return ts + '.' + sign(ts);
+}
+
+function ticketOk(value) {
+  const parts = String(value || '').split('.');
+  if (parts.length !== 2) return false;
+  const ts = Number(parts[0]);
+  if (!Number.isFinite(ts)) return false;
+
+  const age = Date.now() - ts;
+  if (age < TICKET_MIN_MS || age > TICKET_MAX_MS) return false;
+
+  const want = Buffer.from(sign(ts));
+  const got = Buffer.from(String(parts[1]));
+  if (want.length !== got.length) return false;
+  return crypto.timingSafeEqual(want, got);
+}
+
+/* ---------- рубіж 4: ліміт на IP ---------- */
+/* Пам'ять живе стільки, скільки живий інстанс Vercel. Це не повний
+   захист, але відсікає серії з одного джерела, а вони саме серіями й ідуть. */
+
+const hits = new Map();
+
+function ipOf(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '');
+  return fwd.split(',')[0].trim() || String(req.socket && req.socket.remoteAddress || 'unknown');
+}
+
+function rateOk(ip) {
+  const now = Date.now();
+  for (const [key, list] of hits) {
+    const kept = list.filter(t => now - t < RATE_WINDOW_MS);
+    if (kept.length) hits.set(key, kept); else hits.delete(key);
+  }
+  const list = hits.get(ip) || [];
+  if (list.length >= RATE_LIMIT) return false;
+  list.push(now);
+  hits.set(ip, list);
+  return true;
+}
+
+/* ---------- рубіж 5 і 6: зміст полів ---------- */
+
+const hasLink = s => /https?:\/\/|www\.|t\.me\/|<a\s|\[url/i.test(s);
+
+const digitsOf = s => String(s).replace(/\D/g, '');
+
+function blockedCountry(phone) {
+  const codes = String(process.env.BLOCK_COUNTRIES == null ? 'RU' : process.env.BLOCK_COUNTRIES)
+    .split(',')
+    .map(v => v.trim().toUpperCase())
+    .filter(Boolean);
+  if (!codes.includes('RU')) return false;
+
+  const d = digitsOf(phone);
+  // російський: 11 цифр, перша 7 або 8, друга не нуль.
+  // Навмисно не ловимо саму «8» на початку — частина українців
+  // пише свій номер як «8 067 …».
+  return d.length === 11 && /^[78]/.test(d) && d[1] !== '0';
+}
+
+function looksLikeSpam(fields) {
+  const { name, instagram, phone, service, calc } = fields;
+
+  if ([name, instagram, phone, service, calc].some(hasLink)) return 'link';
+
+  // справжній нік Instagram: латиниця, цифри, крапка й підкреслення
+  if (!/^[A-Za-z0-9._]{1,40}$/.test(instagram)) return 'handle';
+
+  if (phone) {
+    const d = digitsOf(phone);
+    if (d.length < 7 || d.length > 15) return 'phone';
+    if (blockedCountry(phone)) return 'country';
+  }
+
+  return '';
+}
+
+/* ---------- обробник ---------- */
+
 module.exports = async (req, res) => {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatIds = String(process.env.TELEGRAM_CHAT_ID || '')
@@ -26,13 +161,24 @@ module.exports = async (req, res) => {
     .map(v => v.trim())
     .filter(Boolean);
 
-  // GET — коротка діагностика: скільки чатів налаштовано і чи вони схожі
-  // на справжні id. Токен і повні id не віддаємо.
   if (req.method === 'GET') {
+    // сторінка просить талон перед надсиланням заявки
+    if (req.query && (req.query.ticket === '1' || req.query.ticket === 'true')) {
+      if (!originOk(req)) {
+        res.status(403).json({ ok: false, error: 'origin' });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({ ok: true, ticket: issueTicket() });
+      return;
+    }
+
+    // діагностика: чи налаштовані змінні. Токен і повні id не віддаємо
     res.status(200).json({
       ok: true,
       hasToken: Boolean(token),
       chats: chatIds.length,
+      guard: true,
       shape: chatIds.map(v => ({
         valid: /^-?\d+$/.test(v),
         group: v.startsWith('-'),
@@ -48,6 +194,12 @@ module.exports = async (req, res) => {
     return;
   }
 
+  if (!originOk(req)) {
+    console.warn('lead: чужий origin —', req.headers.origin || req.headers.referer || '(порожньо)');
+    res.status(403).json({ ok: false, error: 'origin' });
+    return;
+  }
+
   if (!token || !chatIds.length) {
     console.error('lead: не задані TELEGRAM_BOT_TOKEN або TELEGRAM_CHAT_ID');
     res.status(500).json({ ok: false, error: 'not_configured' });
@@ -60,29 +212,53 @@ module.exports = async (req, res) => {
   }
   if (!body || typeof body !== 'object') body = {};
 
-  // пастка для спам-ботів: поле сховане від людей, тож заповнене = робот
+  if (!ticketOk(body.ticket)) {
+    console.warn('lead: талон не пройшов');
+    res.status(403).json({ ok: false, error: 'ticket' });
+    return;
+  }
+
+  // пастка: поле сховане від людей, тож заповнене = робот.
+  // Відповідаємо 200, щоб бот не бачив, що його впізнали.
   if (clean(body.company)) {
+    console.warn('lead: спрацювала пастка');
     res.status(200).json({ ok: true });
     return;
   }
 
-  const name = clean(body.name);
-  const instagram = clean(body.instagram).replace(/^@+/, '');
-  const service = clean(body.service);
-  const phone = clean(body.phone);
-  const calc = clean(body.calc);
+  const ip = ipOf(req);
+  if (!rateOk(ip)) {
+    console.warn('lead: перевищено ліміт для', ip);
+    res.status(429).json({ ok: false, error: 'rate' });
+    return;
+  }
 
-  if (!name || !instagram) {
+  const fields = {
+    name: clean(body.name),
+    instagram: clean(body.instagram).replace(/^@+/, ''),
+    service: clean(body.service),
+    phone: clean(body.phone),
+    calc: clean(body.calc)
+  };
+
+  if (!fields.name || !fields.instagram) {
     res.status(400).json({ ok: false, error: 'required' });
     return;
   }
 
+  const reason = looksLikeSpam(fields);
+  if (reason) {
+    console.warn('lead: відсіяно як спам —', reason, '|', fields.instagram, fields.phone);
+    res.status(200).json({ ok: true });
+    return;
+  }
+
   const rows = ['<b>Нова заявка з сайту</b>', ''];
-  rows.push('Ім’я: ' + esc(name));
-  rows.push('Instagram: @' + esc(instagram));
-  if (service) rows.push('Послуга: ' + esc(service));
-  if (phone) rows.push('Телефон: ' + esc(phone));
-  if (calc) rows.push('Калькулятор: ' + esc(calc));
+  rows.push('Ім’я: ' + esc(fields.name));
+  rows.push('Instagram: @' + esc(fields.instagram));
+  if (fields.service) rows.push('Послуга: ' + esc(fields.service));
+  if (fields.phone) rows.push('Телефон: ' + esc(fields.phone));
+  if (fields.calc) rows.push('Калькулятор: ' + esc(fields.calc));
   rows.push('', 'hard-elite.com');
 
   const text = rows.join(NL);
@@ -104,9 +280,6 @@ module.exports = async (req, res) => {
     }
   };
 
-  // Шлемо в усі чати одразу. Заявка вважається доставленою, якщо дійшла
-  // хоча б в один — інакше видалена група чи бот, якого викинули з чату,
-  // ламали б форму для клієнта.
   const results = await Promise.allSettled(chatIds.map(send));
   const failed = results.filter(x => x.status === 'rejected');
 

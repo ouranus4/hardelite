@@ -59,6 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initVideos();
   initSlider();
   initForm();
+  initTicket();
 
   const year = document.getElementById('year');
   if (year) year.textContent = new Date().getFullYear();
@@ -630,6 +631,37 @@ function initForm() {
   });
 }
 
+/* Талон беремо заздалегідь — щойно людина торкнулась форми.
+   На сервері талон молодший за 2 секунди не приймається: так
+   відсікаються боти, які шлють заявку миттєво й без сторінки. */
+
+let leadTicket = null;
+let leadTicketAt = 0;
+
+async function fetchTicket() {
+  try {
+    const r = await fetch(LEAD_ENDPOINT + '?ticket=1', { headers: { Accept: 'application/json' } });
+    const d = await r.json();
+    if (d && d.ticket) {
+      leadTicket = d.ticket;
+      leadTicketAt = Date.now();
+    }
+  } catch (_) { /* не вийшло — спробуємо під час надсилання */ }
+}
+
+function initTicket() {
+  const form = document.getElementById('leadForm');
+  if (!form || !LEAD_ENDPOINT) return;
+  let asked = false;
+  const ask = () => {
+    if (asked) return;
+    asked = true;
+    fetchTicket();
+  };
+  form.addEventListener('focusin', ask, { once: true });
+  form.addEventListener('pointerdown', ask, { once: true });
+}
+
 async function sendLead(form, fields, insta, btn) {
   const label = btn ? btn.innerHTML : '';
   if (btn) {
@@ -639,6 +671,10 @@ async function sendLead(form, fields, insta, btn) {
 
   try {
     const trap = form.querySelector('[name="company"]');
+
+    // талон міг не встигнути приїхати або застаріти
+    if (!leadTicket || Date.now() - leadTicketAt > 2 * 60 * 60 * 1000) await fetchTicket();
+
     const res = await fetch(LEAD_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -648,7 +684,8 @@ async function sendLead(form, fields, insta, btn) {
         instagram: insta,
         phone: fields.phone.value.trim(),
         calc: window.__calcSummary || '',
-        company: trap ? trap.value : ''
+        company: trap ? trap.value : '',
+        ticket: leadTicket || ''
       })
     });
 
