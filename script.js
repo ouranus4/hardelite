@@ -672,8 +672,11 @@ async function sendLead(form, fields, insta, btn) {
   try {
     const trap = form.querySelector('[name="company"]');
 
-    // талон міг не встигнути приїхати або застаріти
+    // Талон міг не приїхати заздалегідь — беремо зараз і чекаємо, доки він
+    // дозріє. Інакше людина отримала б відмову власної ж перевірки віку.
     if (!leadTicket || Date.now() - leadTicketAt > 2 * 60 * 60 * 1000) await fetchTicket();
+    const young = 2300 - (Date.now() - leadTicketAt);
+    if (leadTicket && young > 0) await new Promise(r => setTimeout(r, young));
 
     const res = await fetch(LEAD_ENDPOINT, {
       method: 'POST',

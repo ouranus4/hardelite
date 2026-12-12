@@ -12,7 +12,7 @@
      1. Origin або Referer зі свого домену
      2. підписаний талон, вік 2 с – 3 год
      3. пастка company
-     4. не більше 5 заявок з IP за годину
+     4. не більше 10 заявок з IP за годину
      5. формат полів: нік, телефон, заборона посилань
      6. фільтр країни за номером
    ========================================================= */
@@ -23,7 +23,7 @@ const MAX = 300;
 const NL = String.fromCharCode(10);
 const TICKET_MIN_MS = 2000;
 const TICKET_MAX_MS = 3 * 60 * 60 * 1000;
-const RATE_LIMIT = 5;
+const RATE_LIMIT = 10;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 
 const HOSTS = [
