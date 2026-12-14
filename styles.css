@@ -2736,3 +2736,185 @@ img.ph--reels{width:100%;max-width:100%;height:auto;aspect-ratio:3/2;object-fit:
 }
 
 @media (max-width:350px){.footer__grid{grid-template-columns:minmax(0,1fr)}}
+
+/* =========================================================
+   ЗИМОВА ТЕМА ДЛЯ ВСЬОГО САЙТУ
+   Діє, поки на <body> є клас is-winter (перемикач WINTER у script.js)
+   ========================================================= */
+.is-winter{
+  --ink:#14304F;
+  --ink-80:#2B4665;
+  --paper:#EAF3FC;
+  --paper-2:#D6E7F9;
+  --accent:#14304F;
+  --muted:#4C6A8A;
+  --line:rgba(20,48,79,.14);
+  --line-dark:rgba(234,243,252,.24);
+  --shadow:0 24px 50px -28px rgba(40,90,150,.6);
+  --deep:linear-gradient(165deg,#17395F 0%,#235488 55%,#3A73B3 100%);
+  --flake:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 3.6L12 6l2.5-2.4M9.5 20.4L12 18l2.5 2.4M3 10.4l3.4-.9L5.500 6M21 13.600l-3.400.9.9 3.500M3 13.600l3.400.9-.9 3.500M21 10.400l-3.400-.9.9-3.500'/%3E%3C/svg%3E");
+}
+.is-winter .header.is-scrolled{background:rgba(234,243,252,.86)}
+
+/* фони: блок плавно перетікає в наступний, як небо */
+.is-winter .section--reels,
+.is-winter .section--scope,
+.is-winter .section--video,
+.is-winter .section--calc{
+  background:linear-gradient(180deg,var(--paper) 0,#C9DFF7 26%,#DCEBFB 72%,var(--paper) 100%);
+}
+.is-winter .section--audience,
+.is-winter .section--reels,
+.is-winter .section--scope,
+.is-winter .section--vs,
+.is-winter .section--calc{position:relative;overflow:hidden}
+.is-winter .section--audience > .container,
+.is-winter .section--reels > .container,
+.is-winter .section--scope > .container,
+.is-winter .section--vs > .container,
+.is-winter .section--calc > .container{position:relative;z-index:1}
+
+/* великі крижані кристали за заголовками */
+.is-winter .section--audience::before,
+.is-winter .section--reels::before,
+.is-winter .section--scope::before,
+.is-winter .section--vs::before,
+.is-winter .section--calc::before{
+  content:"";
+  position:absolute;
+  z-index:0;
+  top:clamp(10px,2vw,40px);
+  right:clamp(-150px,-5vw,-60px);
+  width:clamp(230px,30vw,430px);
+  aspect-ratio:1;
+  background:url(images/winter/ice-crystal.webp) center/contain no-repeat;
+  opacity:.5;
+  pointer-events:none;
+  animation:cycleSpin 120s linear infinite;
+}
+.is-winter .section--reels::before,
+.is-winter .section--vs::before{right:auto;left:clamp(-190px,-8vw,-90px)}
+
+/* картки — світлий лід */
+.is-winter .team__item,
+.is-winter .aud,
+.is-winter .scope__panels,
+.is-winter .vs__card--ai,
+.is-winter .vs__card--free,
+.is-winter .calc__form,
+.is-winter .quote-card{
+  background:linear-gradient(170deg,rgba(255,255,255,.96),rgba(246,251,255,.86));
+  border:1px solid #fff;
+  box-shadow:0 22px 46px -32px rgba(40,90,150,.55);
+}
+.is-winter .vs__card--free{background:linear-gradient(170deg,rgba(225,238,252,.95),rgba(211,229,248,.9))}
+.is-winter .vs__badge{border:0}
+.is-winter .contact{background:linear-gradient(160deg,#BFD9F5,#DCEBFB 60%,#EDF5FD)}
+
+/* темні блоки — глибока крига замість чорного */
+.is-winter .section--dark,
+.is-winter .vs__card--we,
+.is-winter .calc__result,
+.is-winter .footer{background:var(--deep)}
+.is-winter .scope__tab.is-active{background:linear-gradient(120deg,#17395F,#2F659F);border-color:transparent}
+.is-winter .section--dark{position:relative;overflow:hidden}
+.is-winter .section--dark > .container{position:relative;z-index:3}
+.is-winter .section--dark .section__note{color:rgba(234,243,252,.85)}
+.is-winter .vs__card--we,
+.is-winter .calc__result{box-shadow:0 30px 60px -30px rgba(23,57,95,.75)}
+.is-winter .calc__result-label,
+.is-winter .calc__hint,
+.is-winter .footer__brand p,
+.is-winter .footer__col h4,
+.is-winter .footer__bottom{color:rgba(234,243,252,.78)}
+.is-winter .calc__result p,
+.is-winter .calc__empty{color:rgba(234,243,252,.78)!important}
+
+/* хутряні замети */
+.is-winter .drift,
+.is-winter .section--dark::after,
+.is-winter .vs__card--we::after{
+  content:"";
+  position:absolute;
+  left:0;right:0;bottom:-1px;
+  background:url(images/winter/drift.webp) 50% 0/auto 190% repeat-x;
+  pointer-events:none;
+}
+.is-winter .drift--hero{
+  --dh:clamp(92px,8vw,124px);
+  z-index:3;
+  height:var(--dh);
+  background:
+    linear-gradient(180deg,rgba(234,243,252,0) 52%,var(--paper) 97%),
+    url(images/winter/drift.webp) 50% 0/auto 130% repeat-x;
+}
+.is-winter .hero__plate{bottom:clamp(80px,7vw,108px)}
+@media (min-width:1025px){
+  .is-winter .quote-card{right:clamp(18px,2vw,32px);width:270px;bottom:clamp(80px,7vw,108px)}
+}
+@media (min-width:1025px) and (max-width:1279px){
+  .is-winter .quote-card{bottom:calc(clamp(80px,7vw,108px) + 124px)}
+}
+.is-winter .hero__curve{display:none}
+.is-winter .section--dark{padding-bottom:calc(var(--sec) + clamp(60px,8vw,120px))}
+.is-winter .section--dark::after{z-index:2;height:clamp(90px,11vw,170px)}
+.is-winter .vs__card--we{position:relative;overflow:hidden;padding-bottom:104px}
+.is-winter .vs__card--we::after{height:76px}
+
+.is-winter .section--dark .snow{opacity:.5}
+
+/* фінал — пейзаж зі сторіз */
+.is-winter .outro{
+  position:relative;
+  overflow:hidden;
+  padding:clamp(80px,9vw,130px) 0 clamp(250px,31vw,480px);
+  background:
+    linear-gradient(180deg,var(--paper) 0,rgba(234,243,252,0) 34%),
+    url(images/winter/landscape.webp) 50% 100%/max(100%,820px) auto no-repeat,
+    #DAE9FB;
+}
+.is-winter .outro .container{position:relative;z-index:3}
+
+/* маркери списків і рухомий рядок — сніжинки */
+.is-winter .aud__list li::before,
+.is-winter .scope__panel li::before,
+.is-winter .founder__list li::before,
+.is-winter .team__item li::before{
+  width:13px;height:13px;
+  top:.3em;
+  opacity:1;
+  background:#4F8FD6;
+  -webkit-mask:var(--flake) center/contain no-repeat;
+  mask:var(--flake) center/contain no-repeat;
+}
+.is-winter .marquee__group i{
+  width:20px;height:20px;
+  font-size:0;
+  background:#4F8FD6;
+  -webkit-mask:var(--flake) center/contain no-repeat;
+  mask:var(--flake) center/contain no-repeat;
+}
+
+/* фото в холодному тоні */
+.is-winter .contact__media{position:relative;border-radius:var(--r);overflow:hidden}
+.is-winter .contact__media::after{
+  content:"";
+  position:absolute;inset:0;
+  background:#3E7FC6;
+  mix-blend-mode:soft-light;
+  pointer-events:none;
+}
+@media (max-width:1024px){
+  .is-winter .drift--hero{display:none}
+  .is-winter .hero__plate{bottom:clamp(16px,3vw,26px)}
+}
+@media (max-width:620px){
+  .is-winter .section--audience::before,
+  .is-winter .section--reels::before,
+  .is-winter .section--scope::before,
+  .is-winter .section--vs::before,
+  .is-winter .section--calc::before{opacity:.32}
+}
+@media (prefers-reduced-motion:reduce){
+  .is-winter .section::before{animation:none!important}
+}
