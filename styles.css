@@ -2258,6 +2258,77 @@ img.ph--reels{width:100%;max-width:100%;height:auto;aspect-ratio:3/2;object-fit:
 @media (max-width:1024px){.hero__photo--winter img{object-position:50% 33%}}
 @media (max-width:620px){.hero__photo--winter img{object-position:50% 80%}}
 
+/* перший екран узимку: світле небо, щоб білі сніжинки було видно */
+.is-winter .hero{background:linear-gradient(180deg,#C9E0F8 0%,#DCEBFB 55%,#EAF3FC 100%)}
+.is-winter .hero__winter{background:#fff}
+.is-winter .hero__lead,
+.is-winter .hero__eyebrow,
+.is-winter .hero__route-text{color:#3F5A77}
+.is-winter .btn--hero{background-color:#9CC6F3}
+.is-winter .btn--hero:hover{background-color:#86B7EC}
+
+/* цикл робіт у вигляді сніжинки: шість променів — шість етапів */
+.cycle__flake{
+  position:absolute;
+  left:50%;top:50%;
+  /* у файлі кристала промінь до центру етапу — 50 частин із 58 */
+  width:calc(var(--r) * 2.32);
+  height:calc(var(--r) * 2.32);
+  transform:translate(-50%,-50%);
+}
+.cycle__flake::before{
+  content:"";
+  position:absolute;
+  inset:-6%;
+  border-radius:50%;
+  background:radial-gradient(closest-side,rgba(176,209,244,.85),rgba(200,224,248,.45) 62%,rgba(200,224,248,0));
+}
+.cycle__flake img{
+  position:relative;
+  display:block;
+  width:100%;
+  height:100%;
+  filter:drop-shadow(0 10px 14px rgba(40,90,150,.3));
+}
+/* блік пробігає лише по льоду — маскою слугує сам кристал */
+.cycle__flake::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%) no-repeat;
+  background-size:300% 100%;
+  -webkit-mask:url(images/winter/ice-crystal.webp) center/100% 100% no-repeat;
+  mask:url(images/winter/ice-crystal.webp) center/100% 100% no-repeat;
+  animation:iceShine 6s ease-in-out infinite;
+}
+@keyframes iceShine{0%,35%{background-position:100% 0}80%,100%{background-position:0 0}}
+.is-winter .cycle{
+  --r: clamp(150px, 16.4vw, 190px);
+  --n: clamp(78px, 8.4vw, 94px);
+}
+.is-winter .cycle__ring{display:none}
+.is-winter .cycle__center{
+  width:calc(var(--r) * .8);
+  height:calc(var(--r) * .8);
+  background:none;
+}
+.is-winter .cycle__node{
+  background:rgba(255,255,255,.94);
+  border-color:#BBD8F6;
+  color:#14304F;
+  box-shadow:0 10px 24px -12px rgba(60,110,170,.45);
+}
+.is-winter .cycle__node:hover{background:#BBD8F6;color:#14304F}
+.is-winter .cycle__node:hover i{color:#2F547D}
+@media (max-width:1024px){
+  .is-winter .cycle{--r:min(31vw,152px);--n:clamp(66px,19vw,86px)}
+}
+@media (max-width:420px){
+  .is-winter .cycle__center b{font-size:11.5px}
+  .is-winter .cycle__center i{font-size:7px;letter-spacing:.18em}
+}
+@media (prefers-reduced-motion:reduce){.cycle__flake::after{display:none}}
+
 /* зимова заставка: небо зі сторіз замість чорного */
 .is-winter .loader{
   background:linear-gradient(180deg,#8FBBEC 0%,#BBD8F6 48%,#EAF4FE 100%);
@@ -2555,6 +2626,10 @@ img.ph--reels{width:100%;max-width:100%;height:auto;aspect-ratio:3/2;object-fit:
   /* ---- перший екран ---- */
   .hero{padding-bottom:clamp(48px,10vw,72px)}
   .hero__title{font-size:clamp(38px,9.4vw,52px);line-height:1.03}
+  /* заголовок рівно в три рядки: рукописний не переноситься */
+  .hero__title-1,.hero__title-2,.hero__script{white-space:nowrap}
+  .hero__title{font-size:clamp(28px,10.1vw,52px)}
+  .hero__script{font-size:.96em}
   .hero__lead{font-size:15px}
   .btn--hero{width:100%;padding:20px 32px}
   .hero__route{max-width:none;padding-top:30px}
@@ -2659,3 +2734,5 @@ img.ph--reels{width:100%;max-width:100%;height:auto;aspect-ratio:3/2;object-fit:
   [data-anim]{opacity:1;transform:none}
   .reveal-text .w{color:var(--ink)}
 }
+
+@media (max-width:350px){.footer__grid{grid-template-columns:minmax(0,1fr)}}
