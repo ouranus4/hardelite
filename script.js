@@ -14,6 +14,11 @@ const CONTACTS = {
   phone:         '+380 66 170 33 03'
 };
 
+/* ⬇⬇⬇  ЗИМОВЕ ОФОРМЛЕННЯ  ⬇⬇⬇
+   Коли сезон закінчиться — поставте false: зникнуть сніг, секція
+   «Зимові пакети», пункти меню і пакети у списку форми. */
+const WINTER = { enabled: true };
+
 /* ⬇⬇⬇  ЦІНИ ДЛЯ КАЛЬКУЛЯТОРА — впишіть свої (у гривнях, за місяць)  ⬇⬇⬇
    Цифри нижче — приклад. Поки enabled: false, сума на сайті не показується,
    щоб не вводити клієнтів в оману. */
@@ -46,6 +51,7 @@ const LEAD_ENDPOINT = '/api/lead';
 /* ========================================================= */
 
 document.addEventListener('DOMContentLoaded', () => {
+  initWinter();
   initLoader();
   initDeck();
   initScopeTabs();
@@ -64,6 +70,92 @@ document.addEventListener('DOMContentLoaded', () => {
   const year = document.getElementById('year');
   if (year) year.textContent = new Date().getFullYear();
 });
+
+/* ---------- Зимове оформлення ---------- */
+
+function initWinter() {
+  if (!WINTER.enabled) {
+    document.querySelectorAll('[data-winter]').forEach(el => el.remove());
+    document.body.classList.remove('is-winter'); // кнопки знову чорні
+    // повертаємо звичайне фото на перший екран
+    const photo = document.querySelector('.hero__photo--winter');
+    if (photo) {
+      const img = photo.querySelector('img');
+      img.src = img.dataset.regular;
+      photo.classList.remove('hero__photo--winter');
+    }
+    return;
+  }
+
+  // кнопка на картці одразу підставляє пакет у форму заявки
+  document.querySelectorAll('[data-package]').forEach(link => {
+    link.addEventListener('click', () => {
+      const service = document.getElementById('fService');
+      if (!service) return;
+      service.value = link.dataset.package;
+      service.closest('.field').classList.remove('is-error');
+    });
+  });
+
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('[data-snow]').forEach(startSnow);
+}
+
+/* Сніг малюється лише поки блок на екрані — щоб не садити батарею */
+function startSnow(canvas) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx || !('IntersectionObserver' in window)) return;
+
+  // на першому екрані тло біле, тому там сніжинки блакитні
+  const color = canvas.dataset.snow === 'blue' ? 'rgba(186,215,245,.9)' : 'rgba(255,255,255,.95)';
+  let w = 0, h = 0, flakes = [], frame = 0, last = 0;
+
+  const resize = () => {
+    const nw = canvas.clientWidth, nh = canvas.clientHeight;
+    if (!nw || !nh || (nw === w && nh === h)) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    w = nw; h = nh;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.min(130, Math.round(w * h / 11000));
+    flakes = Array.from({ length: count }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: 1.2 + Math.random() * 2.8,
+      v: 16 + Math.random() * 30,
+      phase: Math.random() * 6.28
+    }));
+  };
+
+  const draw = now => {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now;
+    ctx.clearRect(0, 0, w, h);
+    flakes.forEach(f => {
+      f.y += f.v * dt;
+      if (f.y > h + 5) { f.y = -5; f.x = Math.random() * w; }
+      const x = f.x + Math.sin(now / 1600 + f.phase) * 12;
+      ctx.beginPath();
+      ctx.arc(x, f.y, f.r, 0, 6.283);
+      ctx.fillStyle = color;
+      ctx.fill();
+    });
+    frame = requestAnimationFrame(draw);
+  };
+
+  new IntersectionObserver(entries => {
+    const visible = entries[entries.length - 1].isIntersecting;
+    cancelAnimationFrame(frame);
+    if (visible) {
+      resize();
+      last = performance.now();
+      frame = requestAnimationFrame(draw);
+    }
+  }).observe(canvas);
+
+  window.addEventListener('resize', resize);
+}
 
 /* ---------- Екран завантаження ---------- */
 
