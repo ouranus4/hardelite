@@ -2787,8 +2787,8 @@ img.ph--reels{width:100%;max-width:100%;height:auto;aspect-ratio:3/2;object-fit:
   right:clamp(-150px,-5vw,-60px);
   width:clamp(230px,30vw,430px);
   aspect-ratio:1;
-  background:url(images/winter/ice-crystal.webp) center/contain no-repeat;
-  opacity:.5;
+  background:url(images/winter/ice-crystal-soft.webp) center/contain no-repeat;
+  opacity:.42;
   pointer-events:none;
   animation:cycleSpin 120s linear infinite;
 }
@@ -2837,7 +2837,7 @@ img.ph--reels{width:100%;max-width:100%;height:auto;aspect-ratio:3/2;object-fit:
   content:"";
   position:absolute;
   left:0;right:0;bottom:-1px;
-  background:url(images/winter/drift.webp) 50% 0/auto 190% repeat-x;
+  background:url(images/winter/drift.webp) 50% 0/auto 150% repeat-x;
   pointer-events:none;
 }
 .is-winter .drift--hero{
@@ -2846,7 +2846,7 @@ img.ph--reels{width:100%;max-width:100%;height:auto;aspect-ratio:3/2;object-fit:
   height:var(--dh);
   background:
     linear-gradient(180deg,rgba(234,243,252,0) 52%,var(--paper) 97%),
-    url(images/winter/drift.webp) 50% 0/auto 130% repeat-x;
+    url(images/winter/drift.webp) 50% 0/auto 125% repeat-x;
 }
 .is-winter .hero__plate{bottom:clamp(80px,7vw,108px)}
 @media (min-width:1025px){
@@ -2902,6 +2902,7 @@ img.ph--reels{width:100%;max-width:100%;height:auto;aspect-ratio:3/2;object-fit:
   position:absolute;inset:0;
   background:#3E7FC6;
   mix-blend-mode:soft-light;
+  opacity:.4;
   pointer-events:none;
 }
 @media (max-width:1024px){

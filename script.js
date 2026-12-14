@@ -101,87 +101,54 @@ function initWinter() {
   document.querySelectorAll('[data-snow]').forEach(startSnow);
 }
 
-/* Один крижаний кристал: шість однакових променів із гілочками, як у справжньої сніжинки.
-   Повертає зменшені копії, щоб і дрібні сніжинки лишались чіткими. */
-function makeCrystal(deep, bold) {
-  const size = 256, R = 112;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const c = canvas.getContext('2d');
-  const rnd = (a, b) => a + Math.random() * (b - a);
-
-  // малюнок променя: стовбур, гілочки під 60° і дрібні відростки на них
-  const arm = new Path2D();
-  arm.moveTo(0, 0);
-  arm.lineTo(0, -R);
-  const branches = bold ? 2 + Math.round(Math.random() * .7) : 3 + Math.floor(Math.random() * 2);
-  const peak = rnd(.35, .7); // де гілочки найдовші — від цього залежить силует
-  const dx = Math.sin(Math.PI / 3), dy = Math.cos(Math.PI / 3);
-  for (let i = 0; i < branches; i++) {
-    const t = (bold ? .42 : .3) + (bold ? .3 : .52) * i / (branches - 1);
-    // не довше за відстань до сусіднього променя, інакше кристал злипається
-    const len = Math.min(R * (.44 - .5 * Math.abs(t - peak)), R * t * .72) * rnd(.85, 1);
-    [-1, 1].forEach(side => {
-      arm.moveTo(0, -R * t);
-      arm.lineTo(side * len * dx, -R * t - len * dy);
-      if (bold || len < 30) return;
-      [.58].forEach(k => {
-        const bx = side * len * k * dx, by = -R * t - len * k * dy, twig = len * .32;
-        arm.moveTo(bx, by);
-        arm.lineTo(bx, by - twig);
-        arm.moveTo(bx, by);
-        arm.lineTo(bx + side * twig * dx, by + twig * dy);
-      });
-    });
-  }
-
-  // шестикутна пластинка в центрі
-  const hex = new Path2D();
-  (bold ? [] : [rnd(.1, .17)]).forEach(k => {
-    for (let i = 0; i < 6; i++) {
-      const a = i * Math.PI / 3 - Math.PI / 2;
-      hex[i ? 'lineTo' : 'moveTo'](Math.cos(a) * R * k, Math.sin(a) * R * k);
-    }
-    hex.closePath();
+/* Шість кристалів льоду з images/winter/flakes.webp. Для кожного готуємо два набори копій:
+   різкі та розмиті — як у фото, де різкість лише на одній відстані. */
+let flakeSheet;
+function loadFlakes() {
+  flakeSheet = flakeSheet || new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const cell = img.height, count = Math.round(img.width / cell);
+      // passes — скільки разів накласти копію: тонкий лід інакше зникає в малому розмірі
+      const copy = (i, size, blur, passes) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        const c = canvas.getContext('2d');
+        c.imageSmoothingQuality = 'high';
+        const pad = blur * 2, inner = size - pad * 2;
+        const steps = blur ? 12 : 1; // розмиття без ctx.filter — у Safari його немає
+        c.globalAlpha = blur ? 1.9 / steps : 1;
+        // м'яка блакитна тінь: біла сніжинка лишається видимою на світлому небі
+        c.shadowColor = 'rgba(96,156,222,.5)';
+        c.shadowBlur = blur ? 0 : size * .025;
+        for (let p = 0; p < passes; p++) {
+          if (p) c.shadowColor = 'transparent';
+          for (let s = 0; s < steps; s++) {
+            const a = s * 2.4, r = blur * Math.sqrt(s / steps);
+            c.drawImage(img, i * cell, 0, cell, cell, pad + Math.cos(a) * r, pad + Math.sin(a) * r, inner, inner);
+          }
+        }
+        return canvas;
+      };
+      resolve(Array.from({ length: count }, (_, i) => ({
+        sharp: [copy(i, 192, 0, 1), copy(i, 96, 0, 2), copy(i, 48, 0, 3)],
+        far: copy(i, 40, 1.6, 3),
+        near: copy(i, 160, 7, 2)
+      })));
+    };
+    img.onerror = reject;
+    img.src = 'images/winter/flakes.webp';
   });
-
-  c.translate(size / 2, size / 2);
-  c.lineCap = c.lineJoin = 'round';
-  const stroke = (width, style) => {
-    c.lineWidth = width;
-    c.strokeStyle = style;
-    for (let i = 0; i < 6; i++) { c.stroke(arm); c.rotate(Math.PI / 3); }
-    c.stroke(hex);
-  };
-  const w = bold ? rnd(13, 18) : 7;
-  const edge = c.createLinearGradient(-R, -R, R, R);
-  edge.addColorStop(0, deep[0]);
-  edge.addColorStop(1, deep[1]);
-  c.fillStyle = deep[2];
-  c.fill(hex);
-  stroke(w, edge);                            // крижаний край
-  c.translate(-w * .08, -w * .08);
-  stroke(w * .68, '#fff');   // світло всередині
-
-  const levels = [canvas];
-  for (let s = size / 2; s >= 16; s /= 2) {
-    const small = document.createElement('canvas');
-    small.width = small.height = s;
-    small.getContext('2d').drawImage(levels[levels.length - 1], 0, 0, s, s);
-    levels.push(small);
-  }
-  return levels;
+  return flakeSheet;
 }
 
 /* Сніг малюється лише поки блок на екрані — щоб не садити батарею */
-function startSnow(canvas) {
+async function startSnow(canvas) {
   const ctx = canvas.getContext('2d');
   if (!ctx || !('IntersectionObserver' in window)) return;
 
-  // білі сніжинки з ледь блакитним краєм, щоб форму було видно на світлому тлі
-  const deep = ['#CFE2F7', '#A9CBEF', 'rgba(255,255,255,.55)'];
-  const fine = Array.from({ length: 4 }, () => makeCrystal(deep, false));
-  const bold = Array.from({ length: 8 }, () => makeCrystal(deep, true));
+  let kinds;
+  try { kinds = await loadFlakes(); } catch (_) { return; }
   const pick = list => list[Math.floor(Math.random() * list.length)];
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -190,17 +157,17 @@ function startSnow(canvas) {
   // три плани: далекі дрібні, середні чіткі, і кілька великих біля «камери»
   const makeFlake = () => {
     const k = Math.random();
-    const near = k > .93, far = k < .5;
-    const size = near ? rnd(46, 64) : far ? rnd(12, 17) : rnd(21, 36);
-    const levels = pick(near ? fine : bold);
-    const fit = levels.filter(l => l.width >= size * dpr);
+    const near = k > .94, far = k < .56;
+    const size = near ? rnd(64, 104) : far ? rnd(9, 17) : rnd(22, 42);
+    const kind = pick(kinds);
+    const fit = kind.sharp.filter(l => l.width >= size * dpr);
     return {
       size,
-      img: fit[fit.length - 1] || levels[0],
-      alpha: near ? rnd(.6, .75) : far ? rnd(.55, .8) : rnd(.85, 1),
+      img: near ? kind.near : far ? kind.far : fit[fit.length - 1] || kind.sharp[0],
+      alpha: near ? rnd(.4, .6) : far ? rnd(.6, .95) : rnd(.85, 1),
       x: Math.random() * w,
       y: Math.random() * h,
-      v: near ? rnd(58, 80) : 12 + size * rnd(.9, 1.4),
+      v: near ? rnd(70, 100) : 14 + size * rnd(.9, 1.3),
       sway: rnd(8, 26), swayV: rnd(.35, .8), phase: rnd(0, 6.28),
       rot: rnd(0, 6.28), rotV: rnd(-.5, .5),
       tilt: rnd(0, 6.28), tiltV: rnd(.3, 1)
@@ -232,7 +199,7 @@ function startSnow(canvas) {
     canvas.width = w * dpr;
     canvas.height = h * dpr;
     findFace();
-    flakes = Array.from({ length: Math.min(80, Math.round(w * h / 19000)) }, makeFlake);
+    flakes = Array.from({ length: Math.min(95, Math.round(w * h / 16000)) }, makeFlake);
   };
 
   const draw = now => {
