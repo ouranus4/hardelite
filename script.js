@@ -174,12 +174,14 @@ async function startSnow(canvas) {
     };
   };
 
-  // де на канві обличчя Вероніки: там сніжинки тануть, щоб не падали на очі й ніс
-  const FACE = { x: .515, y: .355, r: .13 }; // частки від розміру фото
+  // де на канві обличчя Вероніки: там сніжинки тануть, щоб не падали на очі й ніс.
+  // Координати — у data-face на фото, частками від його розміру: x y радіус
   let face = null;
   const findFace = () => {
-    const img = canvas.parentElement.querySelector('.hero__photo--winter img');
+    const img = canvas.parentElement.querySelector('.hero__photo img[data-face]');
     if (!img) return;
+    const [fx, fy, fr] = img.dataset.face.split(' ').map(Number);
+    const FACE = { x: fx, y: fy, r: fr };
     const box = img.parentElement.getBoundingClientRect(), own = canvas.getBoundingClientRect();
     const iw = +img.getAttribute('width'), ih = +img.getAttribute('height');
     const k = Math.max(box.width / iw, box.height / ih); // object-fit:cover
