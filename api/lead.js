@@ -13,7 +13,8 @@
      2. підписаний талон, вік 2 с – 3 год
      3. пастка company
      4. не більше 10 заявок з IP за годину
-     5. формат полів: нік, телефон, заборона посилань
+     5. посилання в імені — спам. Дивний нік чи телефон — не спам:
+        заявка доходить із позначкою «Перевірте»
      6. фільтр країни за номером
    ========================================================= */
 
@@ -135,21 +136,32 @@ function blockedCountry(phone) {
   return d.length === 11 && /^[78]/.test(d) && d[1] !== '0';
 }
 
-function looksLikeSpam(fields) {
-  const { name, instagram, phone, service, calc } = fields;
+const HANDLE = /^[A-Za-z0-9._]{1,40}$/;
 
-  if ([name, instagram, phone, service, calc].some(hasLink)) return 'link';
+// Люди часто вставляють посилання на профіль замість ніка — дістаємо нік.
+// Посилання на допис чи Reels ніка не містить, тож лишається як є.
+function toHandle(raw) {
+  const m = raw.match(/(?:instagram\.com|instagr\.am|ig\.me)\/(?:_u\/|m\/|stories\/)?@?([A-Za-z0-9._]+)/i);
+  if (m && !/^(p|reels?|tv|explore|share|stories|accounts)$/i.test(m[1])) return m[1];
+  return raw.replace(/^[@\s]+/, '');
+}
 
-  // справжній нік Instagram: латиниця, цифри, крапка й підкреслення
-  if (!/^[A-Za-z0-9._]{1,40}$/.test(instagram)) return 'handle';
-
-  if (phone) {
-    const d = digitsOf(phone);
-    if (d.length < 7 || d.length > 15) return 'phone';
-    if (blockedCountry(phone)) return 'country';
-  }
-
+// Явний спам: відкидаємо мовчки
+function looksLikeSpam({ name, phone, service, calc }) {
+  if ([name, service, calc].some(hasLink)) return 'link';
+  if (phone && blockedCountry(phone)) return 'country';
   return '';
+}
+
+// Схоже на помилку живої людини: надсилаємо, але з позначкою
+function doubts({ instagram, phone }) {
+  const list = [];
+  if (!HANDLE.test(instagram)) list.push('Instagram не схожий на нік');
+  if (phone) {
+    const n = digitsOf(phone).length;
+    if (n < 7 || n > 15) list.push('телефон не схожий на номер');
+  }
+  return list;
 }
 
 /* ---------- обробник ---------- */
@@ -235,7 +247,7 @@ module.exports = async (req, res) => {
 
   const fields = {
     name: clean(body.name),
-    instagram: clean(body.instagram).replace(/^@+/, ''),
+    instagram: toHandle(clean(body.instagram)),
     service: clean(body.service),
     phone: clean(body.phone),
     calc: clean(body.calc)
@@ -255,10 +267,12 @@ module.exports = async (req, res) => {
 
   const rows = ['<b>Нова заявка з сайту</b>', ''];
   rows.push('Ім’я: ' + esc(fields.name));
-  rows.push('Instagram: @' + esc(fields.instagram));
+  rows.push('Instagram: ' + (HANDLE.test(fields.instagram) ? '@' : '') + esc(fields.instagram));
   if (fields.service) rows.push('Послуга: ' + esc(fields.service));
   if (fields.phone) rows.push('Телефон: ' + esc(fields.phone));
   if (fields.calc) rows.push('Калькулятор: ' + esc(fields.calc));
+  const warn = doubts(fields);
+  if (warn.length) rows.push('', '⚠️ Перевірте: ' + warn.join(', '));
   rows.push('', 'hard-elite.com');
 
   const text = rows.join(NL);
